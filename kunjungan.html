@@ -26,6 +26,7 @@
     .status-bar { margin-top: 12px; padding: 10px 12px; border-radius: 6px; font-size: 13px; font-weight: bold; background: #e8f0fe; color: #174ea6; }
     .status-ok { background: #e6f4ea; color: #137333; }
     .status-wait { background: #fef7e0; color: #b06000; }
+    .status-err { background: #fce8e6; color: #c5221f; }
     .rekap-section { margin-top: 16px; padding-top: 14px; border-top: 2px solid #e8eaed; }
     .rekap-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 10px; }
     .stat-box { background: #f8f9fa; border: 1px solid #e0e3e7; border-radius: 8px; padding: 8px; text-align: center; }
@@ -50,32 +51,32 @@
     </div>
 
     <h2>Input Kunjungan Lapangan</h2>
-    <div class="hint">Klik tombol Scan di samping kolom untuk memindai barcode dengan kamera HP.</div>
+    <div class="hint">Klik tombol Scan di samping kolom (mendukung barcode 1D & 2D/QR).</div>
 
     <div id="reader-wrap"><div id="reader"></div></div>
     <button type="button" id="btnStopKamera" onclick="hentikanKamera()">Tutup Kamera</button>
 
     <label>IDPEL</label>
     <div class="input-group">
-      <input type="text" id="idpel" placeholder="12 digit ID Pelanggan">
+      <input type="text" id="idpel" inputmode="numeric" pattern="[0-9]*" placeholder="12 digit ID Pelanggan">
       <button type="button" class="btn-scan" onclick="scanUntuk('idpel', 'IDPEL')">Scan</button>
     </div>
 
     <label>NOMOR METER</label>
     <div class="input-group">
-      <input type="text" id="meter" placeholder="Nomor seri kWh meter">
+      <input type="text" id="meter" inputmode="numeric" pattern="[0-9]*" placeholder="Nomor seri kWh meter">
       <button type="button" class="btn-scan" onclick="scanUntuk('meter', 'Nomor Meter')">Scan</button>
     </div>
 
     <label>IMEI MODEM</label>
     <div class="input-group">
-      <input type="text" id="imei" placeholder="Scan IMEI modem terpasang">
+      <input type="text" id="imei" inputmode="numeric" pattern="[0-9]*" placeholder="Scan IMEI modem terpasang">
       <button type="button" class="btn-scan" onclick="scanUntuk('imei', 'IMEI Modem')">Scan</button>
     </div>
 
     <label>NO. GSM / SIM CARD</label>
     <div class="input-group">
-      <input type="text" id="gsm" placeholder="Nomor kartu GSM">
+      <input type="text" id="gsm" inputmode="tel" placeholder="Nomor kartu GSM">
       <button type="button" class="btn-scan" onclick="scanUntuk('gsm', 'No. GSM')">Scan</button>
     </div>
 
@@ -99,6 +100,7 @@
   <script>
     const GAS_URL = 'https://script.google.com/macros/s/AKfycbzaqoeQQSw-enWTAtdbd8LWsG0sX1mJAoibav9oiXLn6nb_gYvloWFVhrLu6qjRgth1_A/exec';
     const SESSION_KEY = 'modem_petugas_login';
+    const SESSION_USER_KEY = 'modem_username_login';
     const statusBox = document.getElementById('statusBox');
     const readerWrap = document.getElementById('reader-wrap');
     const btnStopKamera = document.getElementById('btnStopKamera');
@@ -119,6 +121,7 @@
 
     function keHalamanLogin() {
       sessionStorage.removeItem(SESSION_KEY);
+      sessionStorage.removeItem(SESSION_USER_KEY);
       window.location.href = 'index.html';
     }
 
@@ -143,19 +146,34 @@
     async function scanUntuk(inputId, labelNama) {
       targetInputId = inputId;
       if (kameraAktif) {
-        setStatus('Kamera sudah aktif. Arahkan ke barcode ' + labelNama + '...', 'status-ok');
+        setStatus('Kamera sudah aktif. Arahkan ke barcode/QR ' + labelNama + '...', 'status-ok');
         return;
       }
       readerWrap.style.display = 'block';
       btnStopKamera.style.display = 'block';
-      setStatus('Membuka kamera untuk scan ' + labelNama + '...', 'status-wait');
+      setStatus('Membuka kamera (1D & 2D) untuk scan ' + labelNama + '...', 'status-wait');
       await new Promise(r => setTimeout(r, 150));
 
       html5QrCode = new Html5Qrcode('reader');
       const config = {
         fps: 10,
-        qrbox: { width: 250, height: 120 },
-        aspectRatio: 1.0
+        qrbox: { width: 240, height: 180 },
+        aspectRatio: 1.0,
+        formatsToSupport: [
+          Html5QrcodeSupportedFormats.QR_CODE,
+          Html5QrcodeSupportedFormats.DATA_MATRIX,
+          Html5QrcodeSupportedFormats.AZTEC,
+          Html5QrcodeSupportedFormats.PDF_417,
+          Html5QrcodeSupportedFormats.CODE_128,
+          Html5QrcodeSupportedFormats.CODE_39,
+          Html5QrcodeSupportedFormats.CODE_93,
+          Html5QrcodeSupportedFormats.EAN_13,
+          Html5QrcodeSupportedFormats.EAN_8,
+          Html5QrcodeSupportedFormats.UPC_A,
+          Html5QrcodeSupportedFormats.UPC_E,
+          Html5QrcodeSupportedFormats.ITF,
+          Html5QrcodeSupportedFormats.CODABAR
+        ]
       };
 
       try {
@@ -173,7 +191,7 @@
           () => {}
         );
         kameraAktif = true;
-        setStatus('Arahkan kamera ke barcode ' + labelNama + '...', 'status-ok');
+        setStatus('Arahkan kamera ke barcode/QR ' + labelNama + '...', 'status-ok');
       } catch (err) {
         readerWrap.style.display = 'none';
         btnStopKamera.style.display = 'none';
@@ -224,7 +242,7 @@
             document.getElementById('gsm').value = '';
             muatRekapKunjungan();
           } else {
-            setStatus((res && res.message) || 'Gagal menyimpan.', 'status-wait');
+            setStatus((res && res.message) || 'Gagal menyimpan.', 'status-err');
           }
         })
         .catch(err => {
