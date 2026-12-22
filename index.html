@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Scan Modem</title>
+  <title>Asset Modem - Scan</title>
   <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
   <style>
     body { font-family: Arial, sans-serif; background: #f4f6f9; margin: 0; padding: 12px; }
@@ -31,8 +31,6 @@
     .status-wait { background: #fef7e0; color: #b06000; }
     .riwayat { margin-top: 12px; font-size: 12px; color: #444; max-height: 110px; overflow-y: auto; border-top: 1px solid #eee; padding-top: 8px; }
     .riwayat div { padding: 3px 0; border-bottom: 1px dashed #f0f0f0; }
-
-    /* Bagian Rekap */
     .rekap-section { margin-top: 16px; padding-top: 14px; border-top: 2px solid #e8eaed; }
     .rekap-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
     .rekap-title { font-size: 15px; font-weight: bold; color: #202124; }
@@ -54,35 +52,39 @@
     .petugas-row:last-child { border-bottom: none; }
     .petugas-badge { background: #e8f0fe; color: #174ea6; font-weight: bold; padding: 2px 8px; border-radius: 999px; font-size: 12px; }
     .rekap-kosong { font-size: 12px; color: #70757a; padding: 8px 12px; }
+    .nav-bar { display: flex; gap: 6px; margin-bottom: 12px; background: #e8eaed; padding: 4px; border-radius: 8px; }
+    .nav-bar a { flex: 1; text-align: center; text-decoration: none; padding: 8px 4px; font-size: 12px; font-weight: bold; color: #5f6368; border-radius: 6px; }
+    .nav-bar a.active { background: #1a73e8; color: #fff; }
   </style>
 </head>
 <body>
-  <!-- Layar Login Petugas -->
   <div class="card" id="loginCard">
-    <h2>Login Petugas Modem</h2>
+    <h2>Login Petugas</h2>
     <div class="hint">Masuk menggunakan username dan PIN yang terdaftar di sheet PETUGAS.</div>
-
     <label>USERNAME PETUGAS</label>
     <input type="text" id="loginUser" placeholder="Masukkan username petugas" autocomplete="username">
-
     <label>PIN</label>
     <input type="password" id="loginPin" placeholder="Masukkan PIN" autocomplete="current-password">
-
     <button type="button" id="btnLogin" onclick="prosesLogin()">Masuk</button>
     <div id="loginError" class="login-error"></div>
   </div>
 
-  <!-- Aplikasi Utama (Muncul Setelah Login) -->
   <div class="card" id="appCard" style="display: none;">
-    <div class="session-bar">
-      <span>Petugas: <span id="namaPetugasAktif">-</span></span>
-      <button type="button" id="btnLogout" onclick="logoutPetugas()">Ganti Petugas</button>
+    <div class="nav-bar">
+      <a href="index.html" class="active">Asset Modem</a>
+      <a href="kunjungan.html">Kunjungan</a>
+      <a href="petugas.html">Petugas</a>
     </div>
 
-    <h2>Scan Modem (Kamera & Barcode)</h2>
+    <div class="session-bar">
+      <span>Petugas: <span id="namaPetugasAktif">-</span></span>
+      <button type="button" id="btnLogout" onclick="logoutPetugas()">Keluar</button>
+    </div>
+
+    <h2>Scan Asset Modem</h2>
     <div class="hint">Atur preset di bawah — scan kamera HP atau tembak barcode langsung auto-save.</div>
 
-    <label>PETUGAS AKTIF (Terkunci dari Login)</label>
+    <label>PETUGAS AKTIF</label>
     <input type="text" id="petugas" readonly>
 
     <label>MEREK</label>
@@ -95,6 +97,7 @@
     <select id="status">
       <option value="TERSEDIA">TERSEDIA</option>
       <option value="KELUAR">KELUAR</option>
+      <option value="TERPASANG">TERPASANG</option>
       <option value="RUSAK">RUSAK</option>
     </select>
 
@@ -106,42 +109,28 @@
       <button type="button" id="btnStopKamera" onclick="hentikanKamera()">Tutup Kamera</button>
     </div>
 
-    <div id="reader-wrap">
-      <div id="reader"></div>
-    </div>
-
+    <div id="reader-wrap"><div id="reader"></div></div>
     <div id="statusBox" class="status-bar">Siap menerima scan barcode atau kamera...</div>
     <div id="riwayat" class="riwayat"></div>
 
-    <!-- Rekap Jumlah Modem per Status & per Petugas -->
     <div class="rekap-section">
       <div class="rekap-header">
         <div class="rekap-title">Rekap Stok Modem</div>
         <button type="button" id="btnRefreshRekap" onclick="muatRekap()">Refresh</button>
       </div>
-
       <div class="rekap-total">
         <span>TOTAL MODEM TERCATAT</span>
         <span class="angka" id="rekapTotal">-</span>
       </div>
-
       <div class="rekap-sub">Jumlah per Status</div>
-      <div id="rekapStatusGrid" class="status-grid">
-        <div class="stat-box"><div class="label-st">TERSEDIA</div><div class="val-st">-</div></div>
-        <div class="stat-box"><div class="label-st">KELUAR</div><div class="val-st">-</div></div>
-        <div class="stat-box"><div class="label-st">RUSAK</div><div class="val-st">-</div></div>
-      </div>
-
+      <div id="rekapStatusGrid" class="status-grid"></div>
       <div class="rekap-sub">Jumlah per Petugas</div>
-      <div id="rekapPetugasList" class="petugas-list">
-        <div class="rekap-kosong">Memuat data petugas...</div>
-      </div>
+      <div id="rekapPetugasList" class="petugas-list"><div class="rekap-kosong">Memuat data...</div></div>
     </div>
   </div>
 
   <script>
     const GAS_URL = 'https://script.google.com/macros/s/AKfycbzaqoeQQSw-enWTAtdbd8LWsG0sX1mJAoibav9oiXLn6nb_gYvloWFVhrLu6qjRgth1_A/exec';
-
     const SESSION_KEY = 'modem_petugas_login';
     const loginCard = document.getElementById('loginCard');
     const appCard = document.getElementById('appCard');
@@ -151,7 +140,6 @@
     const btnLogin = document.getElementById('btnLogin');
     const inputPetugas = document.getElementById('petugas');
     const namaPetugasAktif = document.getElementById('namaPetugasAktif');
-
     const inputImei = document.getElementById('imei');
     const statusBox = document.getElementById('statusBox');
     const riwayat = document.getElementById('riwayat');
@@ -172,9 +160,7 @@
         headers: { 'Content-Type': 'text/plain;charset=utf-8' },
         body: JSON.stringify(payload)
       });
-      if (!res.ok) {
-        throw new Error('HTTP Error ' + res.status);
-      }
+      if (!res.ok) throw new Error('HTTP Error ' + res.status);
       return await res.json();
     }
 
@@ -196,11 +182,7 @@
     function prosesLogin() {
       const userVal = loginUser.value.trim();
       const pinVal = loginPin.value.trim();
-      if (!userVal || !pinVal) {
-        tampilkanErrorLogin('Isi username dan PIN terlebih dahulu.');
-        return;
-      }
-
+      if (!userVal || !pinVal) { tampilkanErrorLogin('Isi username dan PIN terlebih dahulu.'); return; }
       btnLogin.disabled = true;
       btnLogin.innerText = 'Memeriksa...';
       loginError.style.display = 'none';
@@ -225,9 +207,7 @@
     }
 
     async function logoutPetugas() {
-      if (kameraAktif) {
-        await hentikanKamera();
-      }
+      if (kameraAktif) await hentikanKamera();
       sessionStorage.removeItem(SESSION_KEY);
       inputPetugas.value = '';
       namaPetugasAktif.innerText = '-';
@@ -238,10 +218,7 @@
     }
 
     loginPin.addEventListener('keydown', function(e) {
-      if (e.key === 'Enter') {
-        e.preventDefault();
-        prosesLogin();
-      }
+      if (e.key === 'Enter') { e.preventDefault(); prosesLogin(); }
     });
 
     function setStatus(teks, tipe) {
@@ -256,95 +233,66 @@
       riwayat.prepend(item);
     }
 
-    function kelasStatus(namaStatus) {
-      if (namaStatus === 'TERSEDIA') return 'stat-tersedia';
-      if (namaStatus === 'TERPASANG') return 'stat-terpasang';
-      if (namaStatus === 'RUSAK') return 'stat-rusak';
+    function kelasStatus(st) {
+      if (st === 'TERSEDIA') return 'stat-tersedia';
+      if (st === 'TERPASANG') return 'stat-terpasang';
+      if (st === 'RUSAK') return 'stat-rusak';
       return '';
     }
 
     function renderRekap(data) {
       document.getElementById('rekapTotal').innerText = data.total ?? 0;
-
       const statusGrid = document.getElementById('rekapStatusGrid');
       const statusObj = data.perStatus || {};
       const urutanUtama = ['TERSEDIA', 'TERPASANG', 'RUSAK'];
-      const statusLain = Object.keys(statusObj).filter(function(k) {
-        return urutanUtama.indexOf(k) === -1;
-      });
+      const statusLain = Object.keys(statusObj).filter(k => urutanUtama.indexOf(k) === -1);
       const semuaStatus = urutanUtama.concat(statusLain);
 
-      statusGrid.innerHTML = semuaStatus.map(function(st) {
-        const jml = statusObj[st] || 0;
-        return (
-          '<div class="stat-box ' + kelasStatus(st) + '">' +
-            '<div class="label-st">' + st + '</div>' +
-            '<div class="val-st">' + jml + '</div>' +
-          '</div>'
-        );
-      }).join('');
+      statusGrid.innerHTML = semuaStatus.map(st =>
+        '<div class="stat-box ' + kelasStatus(st) + '">' +
+          '<div class="label-st">' + st + '</div>' +
+          '<div class="val-st">' + (statusObj[st] || 0) + '</div>' +
+        '</div>'
+      ).join('');
 
       const petugasList = document.getElementById('rekapPetugasList');
       const petugasObj = data.perPetugas || {};
-      const daftarPetugas = Object.keys(petugasObj).sort(function(a, b) {
-        return petugasObj[b] - petugasObj[a];
-      });
+      const daftarPetugas = Object.keys(petugasObj).sort((a, b) => petugasObj[b] - petugasObj[a]);
 
-      if (daftarPetugas.length === 0) {
-        petugasList.innerHTML = '<div class="rekap-kosong">Belum ada data modem tercatat.</div>';
-      } else {
-        petugasList.innerHTML = daftarPetugas.map(function(ptg) {
-          return (
-            '<div class="petugas-row">' +
-              '<span>' + ptg + '</span>' +
-              '<span class="petugas-badge">' + petugasObj[ptg] + ' unit</span>' +
-            '</div>'
-          );
-        }).join('');
-      }
+      petugasList.innerHTML = daftarPetugas.length === 0
+        ? '<div class="rekap-kosong">Belum ada data modem tercatat.</div>'
+        : daftarPetugas.map(ptg =>
+            '<div class="petugas-row"><span>' + ptg + '</span><span class="petugas-badge">' + petugasObj[ptg] + ' unit</span></div>'
+          ).join('');
     }
 
     function muatRekap() {
-      panggilGAS({ action: 'rekap' })
-        .then(renderRekap)
-        .catch(function() {
-          document.getElementById('rekapPetugasList').innerHTML =
-            '<div class="rekap-kosong">Gagal memuat rekap. Coba klik Refresh.</div>';
-        });
+      panggilGAS({ action: 'rekap' }).then(renderRekap).catch(() => {
+        document.getElementById('rekapPetugasList').innerHTML = '<div class="rekap-kosong">Gagal memuat rekap.</div>';
+      });
     }
 
     function bunyiBip() {
       try {
-        const AudioCtx = window.AudioContext || window.webkitAudioContext;
-        const ctx = new AudioCtx();
+        const ctx = new (window.AudioContext || window.webkitAudioContext)();
         const osc = ctx.createOscillator();
         const gain = ctx.createGain();
         osc.type = 'sine';
         osc.frequency.setValueAtTime(880, ctx.currentTime);
         gain.gain.setValueAtTime(0.08, ctx.currentTime);
-        osc.connect(gain);
-        gain.connect(ctx.destination);
-        osc.start();
-        osc.stop(ctx.currentTime + 0.12);
+        osc.connect(gain); gain.connect(ctx.destination);
+        osc.start(); osc.stop(ctx.currentTime + 0.12);
       } catch (e) {}
     }
 
     function masukkanAntrean(rawImei) {
-      if (!inputPetugas.value) {
-        logoutPetugas();
-        return;
-      }
-
+      if (!inputPetugas.value) { logoutPetugas(); return; }
       const val = String(rawImei || '').trim();
       if (!val) return;
-
       const sekarang = Date.now();
-      if (val === lastScannedImei && (sekarang - lastScanTime) < 3000) {
-        return;
-      }
+      if (val === lastScannedImei && (sekarang - lastScanTime) < 3000) return;
       lastScannedImei = val;
       lastScanTime = sekarang;
-
       bunyiBip();
 
       antrean.push({
@@ -356,18 +304,15 @@
       });
 
       inputImei.value = '';
-      if (!kameraAktif) {
-        inputImei.focus();
-      }
+      if (!kameraAktif) inputImei.focus();
       prosesAntrean();
     }
 
     function prosesAntrean() {
       if (sedangProses || antrean.length === 0) return;
       sedangProses = true;
-
       const job = antrean.shift();
-      setStatus('Menyimpan IMEI ' + job.imei + ' (' + (antrean.length + 1) + ' dalam antrean)...', 'status-wait');
+      setStatus('Menyimpan IMEI ' + job.imei + '...', 'status-wait');
 
       panggilGAS({ action: 'simpan', job: job })
         .then(function(pesan) {
@@ -387,110 +332,70 @@
     }
 
     inputImei.addEventListener('keydown', function(e) {
-      if (e.key === 'Enter') {
-        e.preventDefault();
-        masukkanAntrean(inputImei.value);
-      }
+      if (e.key === 'Enter') { e.preventDefault(); masukkanAntrean(inputImei.value); }
     });
 
     async function mulaiKamera() {
       if (kameraAktif) return;
-      if (typeof Html5Qrcode === 'undefined') {
-        setStatus('Pustaka kamera gagal dimuat. Periksa koneksi internet.', 'status-wait');
-        return;
-      }
-
+      if (typeof Html5Qrcode === 'undefined') { setStatus('Pustaka kamera gagal dimuat.', 'status-wait'); return; }
       readerWrap.style.display = 'block';
       btnKamera.style.display = 'none';
       btnStopKamera.style.display = 'block';
       setStatus('Mengaktifkan kamera HP...', 'status-wait');
-
-      await new Promise(resolve => setTimeout(resolve, 150));
+      await new Promise(r => setTimeout(r, 150));
 
       html5QrCode = new Html5Qrcode('reader');
-
       const config = {
         fps: 10,
         qrbox: { width: 250, height: 120 },
         aspectRatio: 1.0,
         formatsToSupport: [
-          Html5QrcodeSupportedFormats.CODE_128,
-          Html5QrcodeSupportedFormats.CODE_39,
-          Html5QrcodeSupportedFormats.CODE_93,
-          Html5QrcodeSupportedFormats.EAN_13,
-          Html5QrcodeSupportedFormats.EAN_8,
-          Html5QrcodeSupportedFormats.UPC_A,
-          Html5QrcodeSupportedFormats.UPC_E,
-          Html5QrcodeSupportedFormats.ITF,
-          Html5QrcodeSupportedFormats.CODABAR,
-          Html5QrcodeSupportedFormats.QR_CODE,
+          Html5QrcodeSupportedFormats.CODE_128, Html5QrcodeSupportedFormats.CODE_39,
+          Html5QrcodeSupportedFormats.CODE_93, Html5QrcodeSupportedFormats.EAN_13,
+          Html5QrcodeSupportedFormats.EAN_8, Html5QrcodeSupportedFormats.UPC_A,
+          Html5QrcodeSupportedFormats.UPC_E, Html5QrcodeSupportedFormats.ITF,
+          Html5QrcodeSupportedFormats.CODABAR, Html5QrcodeSupportedFormats.QR_CODE,
           Html5QrcodeSupportedFormats.DATA_MATRIX
         ]
       };
 
       try {
-        await html5QrCode.start(
-          { facingMode: 'environment' },
-          config,
-          function(decodedText) {
-            inputImei.value = decodedText;
-            masukkanAntrean(decodedText);
-          },
-          function() {}
-        );
+        await html5QrCode.start({ facingMode: 'environment' }, config, txt => { inputImei.value = txt; masukkanAntrean(txt); }, () => {});
         kameraAktif = true;
         setStatus('Kamera belakang aktif. Arahkan ke barcode IMEI...', 'status-ok');
       } catch (err) {
         try {
-          const cameras = await Html5Qrcode.getCameras();
-          if (cameras && cameras.length > 0) {
-            const backCam = cameras[cameras.length - 1].id;
-            await html5QrCode.start(
-              backCam,
-              config,
-              function(decodedText) {
-                inputImei.value = decodedText;
-                masukkanAntrean(decodedText);
-              },
-              function() {}
-            );
+          const cams = await Html5Qrcode.getCameras();
+          if (cams && cams.length > 0) {
+            await html5QrCode.start(cams[cams.length - 1].id, config, txt => { inputImei.value = txt; masukkanAntrean(txt); }, () => {});
             kameraAktif = true;
             setStatus('Kamera aktif. Arahkan ke barcode IMEI...', 'status-ok');
             return;
           }
-        } catch (err2) {
-          err = err2;
-        }
-
+        } catch (e2) { err = e2; }
         readerWrap.style.display = 'none';
         btnKamera.style.display = 'block';
         btnStopKamera.style.display = 'none';
         kameraAktif = false;
-        setStatus('Kamera tidak bisa dibuka: ' + err + '. Pastikan izin kamera diizinkan di pengaturan browser.', 'status-wait');
+        setStatus('Kamera gagal dibuka: ' + err, 'status-wait');
       }
     }
 
     async function hentikanKamera() {
       if (!html5QrCode || !kameraAktif) return;
-      try {
-        await html5QrCode.stop();
-        await html5QrCode.clear();
-      } catch (e) {}
+      try { await html5QrCode.stop(); await html5QrCode.clear(); } catch (e) {}
       kameraAktif = false;
       readerWrap.style.display = 'none';
       btnKamera.style.display = 'block';
       btnStopKamera.style.display = 'none';
-      setStatus('Kamera ditutup. Siap scan barcode fisik atau ketik manual.', '');
+      setStatus('Kamera ditutup.', '');
       inputImei.focus();
     }
 
     window.addEventListener('DOMContentLoaded', function() {
       const tersimpan = sessionStorage.getItem(SESSION_KEY);
-      if (tersimpan) {
-        bukaAplikasiUntukPetugas(tersimpan);
-      } else {
-        loginUser.focus();
-      }
+      if (tersimpan) bukaAplikasiUntukPetugas(tersimpan);
+      else loginUser.focus();
     });
   </script>
 </body>

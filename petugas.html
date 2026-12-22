@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Kelola Data Petugas</title>
+  <style>
+    body { font-family: Arial, sans-serif; background: #f4f6f9; margin: 0; padding: 12px; }
+    .card { max-width: 480px; margin: auto; background: #fff; padding: 16px; border-radius: 10px; box-shadow: 0 2px 8px rgba(0,0,0,0.1); }
+    h2 { margin: 0 0 4px; color: #1a73e8; font-size: 20px; text-align: center; }
+    .hint { font-size: 12px; color: #5f6368; text-align: center; margin-bottom: 12px; }
+    label { display: block; margin-top: 10px; font-weight: bold; font-size: 13px; color: #333; }
+    input, select { width: 100%; padding: 10px; margin-top: 4px; border: 1px solid #ccc; border-radius: 6px; box-sizing: border-box; font-size: 15px; }
+    input:focus, select:focus { border-color: #1a73e8; outline: none; background: #eef5ff; }
+    .btn-save { width: 100%; margin-top: 14px; background: #1a73e8; color: #fff; padding: 12px; border: none; border-radius: 6px; font-size: 15px; font-weight: bold; cursor: pointer; }
+    .status-bar { margin-top: 12px; padding: 10px 12px; border-radius: 6px; font-size: 13px; font-weight: bold; background: #e8f0fe; color: #174ea6; }
+    .status-ok { background: #e6f4ea; color: #137333; }
+    .status-wait { background: #fef7e0; color: #b06000; }
+    .list-wrap { margin-top: 16px; border-top: 2px solid #e8eaed; padding-top: 12px; }
+    .ptg-card { display: flex; justify-content: space-between; align-items: center; padding: 10px; border: 1px solid #e0e3e7; border-radius: 8px; margin-bottom: 8px; }
+    .ptg-info { font-size: 13px; }
+    .ptg-actions { display: flex; gap: 6px; }
+    .btn-sm { padding: 6px 10px; font-size: 12px; border: none; border-radius: 5px; font-weight: bold; cursor: pointer; }
+    .btn-edit { background: #e8f0fe; color: #174ea6; }
+    .btn-aktif { background: #e6f4ea; color: #137333; }
+    .btn-nonaktif { background: #fce8e6; color: #c5221f; }
+    .nav-bar { display: flex; gap: 6px; margin-bottom: 12px; background: #e8eaed; padding: 4px; border-radius: 8px; }
+    .nav-bar a { flex: 1; text-align: center; text-decoration: none; padding: 8px 4px; font-size: 12px; font-weight: bold; color: #5f6368; border-radius: 6px; }
+    .nav-bar a.active { background: #1a73e8; color: #fff; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <div class="nav-bar">
+      <a href="index.html">Asset Modem</a>
+      <a href="kunjungan.html">Kunjungan</a>
+      <a href="petugas.html" class="active">Petugas</a>
+    </div>
+
+    <h2>Kelola Petugas Lapangan</h2>
+    <div class="hint">Tambah petugas baru atau perbarui PIN / status aktif di sheet PETUGAS.</div>
+
+    <label>USERNAME (Huruf kecil tanpa spasi)</label>
+    <input type="text" id="username" placeholder="Contoh: budi01">
+
+    <label>NAMA PETUGAS</label>
+    <input type="text" id="nama" placeholder="Nama lengkap petugas">
+
+    <label>PIN LOGIN</label>
+    <input type="text" id="pin" placeholder="Contoh: 1234">
+
+    <label>STATUS AKTIF</label>
+    <select id="aktif">
+      <option value="YA">YA (Aktif)</option>
+      <option value="TIDAK">TIDAK (Nonaktif)</option>
+    </select>
+
+    <button type="button" class="btn-save" id="btnSimpan" onclick="simpanDataPetugas()">Simpan Data Petugas</button>
+    <div id="statusBox" class="status-bar">Siap mengelola data petugas...</div>
+
+    <div class="list-wrap">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+        <span style="font-size:13px;font-weight:bold;color:#202124;">DAFTAR PETUGAS TERDAFTAR</span>
+        <button type="button" class="btn-sm btn-edit" onclick="muatDaftarPetugas()">Refresh</button>
+      </div>
+      <div id="daftarPetugas"><div style="font-size:12px;color:#5f6368;">Memuat daftar petugas...</div></div>
+    </div>
+  </div>
+
+  <script>
+    const GAS_URL = 'https://script.google.com/macros/s/AKfycbzaqoeQQSw-enWTAtdbd8LWsG0sX1mJAoibav9oiXLn6nb_gYvloWFVhrLu6qjRgth1_A/exec';
+    const SESSION_KEY = 'modem_petugas_login';
+    const statusBox = document.getElementById('statusBox');
+
+    async function panggilGAS(payload) {
+      const res = await fetch(GAS_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify(payload)
+      });
+      if (!res.ok) throw new Error('HTTP Error ' + res.status);
+      return await res.json();
+    }
+
+    function setStatus(teks, tipe) {
+      statusBox.className = 'status-bar ' + (tipe || '');
+      statusBox.innerText = teks;
+    }
+
+    function isiFormEdit(u, n, p, a) {
+      document.getElementById('username').value = u;
+      document.getElementById('nama').value = n;
+      document.getElementById('pin').value = p;
+      document.getElementById('aktif').value = a === 'TIDAK' ? 'TIDAK' : 'YA';
+      setStatus('Mode edit untuk username: ' + u, '');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function simpanDataPetugas() {
+      const petugas = {
+        username: document.getElementById('username').value.trim().toLowerCase(),
+        nama: document.getElementById('nama').value.trim(),
+        pin: document.getElementById('pin').value.trim(),
+        aktif: document.getElementById('aktif').value
+      };
+
+      if (!petugas.username || !petugas.nama || !petugas.pin) {
+        setStatus('Username, Nama Petugas, dan PIN wajib diisi.', 'status-wait');
+        return;
+      }
+
+      const btn = document.getElementById('btnSimpan');
+      btn.disabled = true;
+      btn.innerText = 'Menyimpan...';
+      setStatus('Menyimpan data petugas...', 'status-wait');
+
+      panggilGAS({ action: 'simpanPetugas', petugas: petugas })
+        .then(res => {
+          btn.disabled = false;
+          btn.innerText = 'Simpan Data Petugas';
+          if (res && res.ok) {
+            setStatus(res.message, 'status-ok');
+            document.getElementById('username').value = '';
+            document.getElementById('nama').value = '';
+            document.getElementById('pin').value = '';
+            document.getElementById('aktif').value = 'YA';
+            muatDaftarPetugas();
+          } else {
+            setStatus((res && res.message) || 'Gagal menyimpan.', 'status-wait');
+          }
+        })
+        .catch(err => {
+          btn.disabled = false;
+          btn.innerText = 'Simpan Data Petugas';
+          setStatus('Error: ' + err.message, 'status-wait');
+        });
+    }
+
+    function ubahStatus(username, statusBaru) {
+      setStatus('Mengubah status ' + username + '...', 'status-wait');
+      panggilGAS({ action: 'toggleAktifPetugas', username: username, aktif: statusBaru })
+        .then(res => {
+          if (res && res.ok) {
+            setStatus(res.message, 'status-ok');
+            muatDaftarPetugas();
+          }
+        })
+        .catch(err => setStatus('Error: ' + err.message, 'status-wait'));
+    }
+
+    function muatDaftarPetugas() {
+      const box = document.getElementById('daftarPetugas');
+      panggilGAS({ action: 'listPetugas' })
+        .then(res => {
+          if (!res || !res.ok || !res.list || res.list.length === 0) {
+            box.innerHTML = '<div style="font-size:12px;color:#5f6368;">Belum ada data petugas.</div>';
+            return;
+          }
+          box.innerHTML = res.list.map(p => {
+            const isAktif = p.aktif !== 'TIDAK';
+            const nextStatus = isAktif ? 'TIDAK' : 'YA';
+            const btnClass = isAktif ? 'btn-nonaktif' : 'btn-aktif';
+            const btnText = isAktif ? 'Nonaktifkan' : 'Aktifkan';
+            return (
+              '<div class="ptg-card">' +
+                '<div class="ptg-info">' +
+                  '<b>' + p.nama + '</b> (' + p.username + ')<br>' +
+                  '<span style="color:#5f6368;">PIN: ' + p.pin + ' | Status: <b>' + (isAktif ? 'AKTIF' : 'NONAKTIF') + '</b></span>' +
+                '</div>' +
+                '<div class="ptg-actions">' +
+                  '<button type="button" class="btn-sm btn-edit" onclick="isiFormEdit(\'' + p.username + '\', \'' + p.nama.replace(/'/g, '') + '\', \'' + p.pin + '\', \'' + p.aktif + '\')">Edit</button>' +
+                  '<button type="button" class="btn-sm ' + btnClass + '" onclick="ubahStatus(\'' + p.username + '\', \'' + nextStatus + '\')">' + btnText + '</button>' +
+                '</div>' +
+              '</div>'
+            );
+          }).join('');
+        })
+        .catch(() => {
+          box.innerHTML = '<div style="font-size:12px;color:#c5221f;">Gagal memuat daftar petugas.</div>';
+        });
+    }
+
+    window.addEventListener('DOMContentLoaded', function() {
+      if (!sessionStorage.getItem(SESSION_KEY)) {
+        window.location.href = 'index.html';
+        return;
+      }
+      muatDaftarPetugas();
+    });
+  </script>
+</body>
+</html>
