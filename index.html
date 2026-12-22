@@ -178,15 +178,17 @@
     function aturOpsiStatus(namaPetugas, username) {
       const isAdmin = String(namaPetugas || '').trim().toLowerCase() === 'admin' ||
                       String(username || '').trim().toLowerCase() === 'admin';
-      let opsi = [
-        '<option value="DIAMBIL PETUGAS">DIAMBIL PETUGAS</option>',
-        '<option value="TERPASANG">TERPASANG</option>'
-      ];
       if (isAdmin) {
-        opsi.push('<option value="STOCK">STOCK</option>');
-        opsi.push('<option value="RETUR">RETUR</option>');
+        selectStatus.innerHTML = [
+          '<option value="STOCK">STOCK</option>',
+          '<option value="RETUR">RETUR</option>'
+        ].join('');
+      } else {
+        selectStatus.innerHTML = [
+          '<option value="DIAMBIL PETUGAS">DIAMBIL PETUGAS</option>',
+          '<option value="TERPASANG">TERPASANG</option>'
+        ].join('');
       }
-      selectStatus.innerHTML = opsi.join('');
     }
 
     function muatDropdownMerkType() {
@@ -354,7 +356,6 @@
       lastScannedImei = val;
       lastScanTime = sekarang;
 
-      // Cek duplikat lokal di sesi browser ini (1 IMEI hanya boleh 1 kali)
       if (sesiImeiTerscan.has(val)) {
         bunyiBip(false);
         setStatus('DITOLAK: IMEI ' + val + ' sudah pernah di-scan!', 'status-err');
@@ -423,7 +424,6 @@
       await new Promise(r => setTimeout(r, 150));
 
       html5QrCode = new Html5Qrcode('reader');
-      // Kotak scan proporsional agar mendukung barcode garis (1D) maupun QR/DataMatrix (2D)
       const config = {
         fps: 10,
         qrbox: { width: 240, height: 180 },
