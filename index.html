@@ -60,8 +60,8 @@
     </div>
 
     <div class="nav-bar">
-      <a href="javascript:void(0)" class="nav-btn active">Asset Modem</a>
-      <a id="linkKunjungan" href="#" class="nav-btn">Halaman Kunjungan &rarr;</a>
+      <a href="index.html" class="nav-btn active">Asset Modem</a>
+      <a href="kunjungan.html" class="nav-btn">Halaman Kunjungan &rarr;</a>
     </div>
 
     <!-- AMBIL STOK -->
@@ -134,16 +134,27 @@
 <div id="toast" class="toast hidden"></div>
 
 <script>
+  // --- GANTI DENGAN URL WEB APP GOOGLE APPS SCRIPT ANDA ---
+  const API_URL = "ISI_URL_WEB_APP_GOOGLE_APPS_SCRIPT_ANDA";
+
   let currentPetugas = localStorage.getItem('petugas_login') || '';
   let merkTypeMap = {};
   let html5QrCode = null;
   let activeInputId = null;
 
-  window.onload = function() {
-    google.script.run.withSuccessHandler(url => {
-      document.getElementById('linkKunjungan').href = url + '?page=kunjungan';
-    }).getScriptUrl();
+  async function callApi(payload) {
+    if (!API_URL || API_URL.includes("ISI_URL")) {
+      throw new Error("API_URL di index.html belum diisi URL Web App Apps Script!");
+    }
+    const res = await fetch(API_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify(payload)
+    });
+    return await res.json();
+  }
 
+  window.onload = function() {
     if (currentPetugas) {
       tampilkanDashboard();
     }
@@ -156,11 +167,12 @@
     setTimeout(() => t.classList.add('hidden'), 3500);
   }
 
-  function doLogin() {
+  async function doLogin() {
     const u = document.getElementById('loginUser').value;
     const p = document.getElementById('loginPin').value;
     showToast('Memeriksa akun...');
-    google.script.run.withSuccessHandler(res => {
+    try {
+      const res = await callApi({ action: 'login', user: u, pin: p });
       if (res.ok) {
         currentPetugas = res.petugas;
         localStorage.setItem('petugas_login', currentPetugas);
@@ -169,7 +181,9 @@
       } else {
         showToast(res.message);
       }
-    }).loginPetugas(u, p);
+    } catch (err) {
+      showToast('Gagal koneksi: ' + err.message);
+    }
   }
 
   function tampilkanDashboard() {
@@ -188,8 +202,9 @@
     document.getElementById('loginSection').classList.remove('hidden');
   }
 
-  function loadStockList() {
-    google.script.run.withSuccessHandler(res => {
+  async function loadStockList() {
+    try {
+      const res = await callApi({ action: 'getModemStock' });
       if (!res.ok) return;
       const dl = document.getElementById('listStockImei');
       dl.innerHTML = '';
@@ -199,24 +214,28 @@
         opt.label = m.merek + ' ' + m.typeModem;
         dl.appendChild(opt);
       });
-    }).getModemStock();
+    } catch (e) {}
   }
 
-  function submitAmbilModem() {
+  async function submitAmbilModem() {
     const imei = document.getElementById('aImei').value;
     if (!imei) return showToast('Pilih atau scan IMEI dulu.');
-    google.script.run.withSuccessHandler(res => {
+    try {
+      const res = await callApi({ action: 'ambilModem', imei: imei, petugas: currentPetugas });
       showToast(res.message);
       if (res.ok) {
         document.getElementById('aImei').value = '';
         loadStockList();
         loadRekapModem();
       }
-    }).ambilModem(imei, currentPetugas);
+    } catch (e) {
+      showToast('Error: ' + e.message);
+    }
   }
 
-  function loadMerkType() {
-    google.script.run.withSuccessHandler(res => {
+  async function loadMerkType() {
+    try {
+      const res = await callApi({ action: 'getMerkType' });
       if (!res.ok) return;
       merkTypeMap = res.map;
       const sel = document.getElementById('bMerek');
@@ -224,7 +243,7 @@
       Object.keys(merkTypeMap).forEach(m => {
         sel.innerHTML += `<option value="${m}">${m}</option>`;
       });
-    }).getMerkTypeMap();
+    } catch (e) {}
   }
 
   function updateTipeDropdown() {
@@ -236,30 +255,34 @@
     });
   }
 
-  function submitModemBaru() {
-    const form = {
+  async function submitModemBaru() {
+    const job = {
       imei: document.getElementById('bImei').value,
       merek: document.getElementById('bMerek').value,
       typeModem: document.getElementById('bTipe').value,
       status: document.getElementById('bStatus').value,
       petugas: currentPetugas
     };
-    google.script.run.withSuccessHandler(res => {
+    try {
+      const res = await callApi({ action: 'simpan', job: job });
       showToast(res.message);
       if (res.ok) {
         document.getElementById('bImei').value = '';
         loadRekapModem();
       }
-    }).simpanModem(form);
+    } catch (e) {
+      showToast('Error: ' + e.message);
+    }
   }
 
-  function loadRekapModem() {
-    google.script.run.withSuccessHandler(res => {
+  async function loadRekapModem() {
+    try {
+      const res = await callApi({ action: 'rekap' });
       document.getElementById('rStock').textContent = res.perStatus['STOCK'] || 0;
       document.getElementById('rDiambil').textContent = res.perStatus['DIAMBIL PETUGAS'] || 0;
       document.getElementById('rTerpasang').textContent = res.perStatus['TERPASANG'] || 0;
       document.getElementById('rRetur').textContent = res.perStatus['RETUR'] || 0;
-    }).getRekapModem();
+    } catch (e) {}
   }
 
   // --- KAMERA SCAN NORMAL (MENGHINDARI LENSA WIDE 0.5x) ---

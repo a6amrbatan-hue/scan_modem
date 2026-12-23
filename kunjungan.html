@@ -44,8 +44,8 @@
   </div>
 
   <div class="nav-bar">
-    <a id="linkAsset" href="#" class="nav-btn">&larr; Asset Modem</a>
-    <a href="javascript:void(0)" class="nav-btn active">Kunjungan</a>
+    <a href="index.html" class="nav-btn">&larr; Asset Modem</a>
+    <a href="kunjungan.html" class="nav-btn active">Kunjungan</a>
   </div>
 
   <!-- FORM INPUT KUNJUNGAN LAPANGAN -->
@@ -124,22 +124,30 @@
 <div id="toast" class="toast hidden"></div>
 
 <script>
+  // --- GANTI DENGAN URL WEB APP GOOGLE APPS SCRIPT ANDA ---
+  const API_URL = "ISI_URL_WEB_APP_GOOGLE_APPS_SCRIPT_ANDA";
+
   let currentPetugas = localStorage.getItem('petugas_login') || '';
-  let baseAppUrl = '';
   let html5QrCode = null;
   let activeInputId = null;
+
+  async function callApi(payload) {
+    if (!API_URL || API_URL.includes("ISI_URL")) {
+      throw new Error("API_URL di kunjungan.html belum diisi URL Web App Apps Script!");
+    }
+    const res = await fetch(API_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify(payload)
+    });
+    return await res.json();
+  }
 
   window.onload = function() {
     if (currentPetugas) {
       document.getElementById('lblPetugas').textContent = currentPetugas;
       document.getElementById('kPetugas').value = currentPetugas;
     }
-
-    google.script.run.withSuccessHandler(url => {
-      baseAppUrl = url;
-      document.getElementById('linkAsset').href = url;
-    }).getScriptUrl();
-
     loadReferensiKunjungan();
     loadRekapKunjungan();
   };
@@ -153,15 +161,12 @@
 
   function gantiAkun() {
     localStorage.removeItem('petugas_login');
-    if (baseAppUrl) {
-      window.top.location.href = baseAppUrl;
-    } else {
-      showToast('Kembali ke halaman login...');
-    }
+    window.location.href = 'index.html';
   }
 
-  function loadReferensiKunjungan() {
-    google.script.run.withSuccessHandler(res => {
+  async function loadReferensiKunjungan() {
+    try {
+      const res = await callApi({ action: 'getReferensi' });
       if (!res.ok) return;
       const dlPel = document.getElementById('listPelanggan');
       dlPel.innerHTML = '';
@@ -180,10 +185,10 @@
         opt.label = g.provider ? (g.nogsm + ' (' + g.provider + ')') : g.nogsm;
         dlGsm.appendChild(opt);
       });
-    }).getReferensiKunjungan();
+    } catch (e) {}
   }
 
-  function submitKunjungan() {
+  async function submitKunjungan() {
     const petugasVal = document.getElementById('kPetugas').value.trim() || currentPetugas;
     const job = {
       idpel: document.getElementById('kIdpel').value,
@@ -200,9 +205,8 @@
     btn.disabled = true;
     btn.textContent = 'Menyimpan...';
 
-    google.script.run.withSuccessHandler(res => {
-      btn.disabled = false;
-      btn.textContent = 'Simpan Data Kunjungan';
+    try {
+      const res = await callApi({ action: 'simpanKunjungan', job: job });
       showToast(res.message);
       if (res.ok) {
         document.getElementById('kIdpel').value = '';
@@ -212,12 +216,18 @@
         document.getElementById('kKet').value = '';
         loadRekapKunjungan();
       }
-    }).simpanKunjungan(job);
+    } catch (e) {
+      showToast('Error: ' + e.message);
+    } finally {
+      btn.disabled = false;
+      btn.textContent = 'Simpan Data Kunjungan';
+    }
   }
 
-  function loadRekapKunjungan() {
+  async function loadRekapKunjungan() {
     const nama = document.getElementById('kPetugas').value.trim() || currentPetugas;
-    google.script.run.withSuccessHandler(res => {
+    try {
+      const res = await callApi({ action: 'rekapKunjungan', petugas: nama });
       if (!res.ok) return;
       document.getElementById('statSaya').textContent = res.totalSaya;
       document.getElementById('statSemua').textContent = res.totalSemua;
@@ -231,7 +241,7 @@
             <small>${item.tgl} • ${item.petugas} • Ket: ${item.ket || '-'}</small>
           </div>`;
       });
-    }).getRekapKunjungan(nama);
+    } catch (e) {}
   }
 
   // --- KAMERA SCAN NORMAL (MENGHINDARI LENSA WIDE 0.5x) ---
