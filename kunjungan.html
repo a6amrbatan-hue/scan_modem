@@ -16,9 +16,11 @@
     label { display: block; font-size: 0.85rem; font-weight: 600; margin-bottom: 4px; color: #393939; }
     .input-row { display: flex; gap: 6px; }
     input { width: 100%; padding: 10px; border: 1px solid var(--border); border-radius: 8px; font-size: 0.95rem; background: #fff; }
+    input[readonly] { background: #f4f6f9; color: #393939; }
     button { padding: 10px 14px; border: none; border-radius: 8px; font-weight: 600; cursor: pointer; font-size: 0.9rem; }
     .btn-primary { background: var(--primary); color: #fff; width: 100%; }
     .btn-scan { background: #393939; color: #fff; white-space: nowrap; }
+    .btn-gps { background: #198038; color: #fff; white-space: nowrap; }
     .btn-danger { background: var(--danger); color: #fff; padding: 6px 10px; font-size: 0.8rem; }
     .nav-bar { display: flex; gap: 6px; margin-bottom: 12px; }
     .nav-btn { flex: 1; background: #e0e0e0; color: #161616; text-align: center; text-decoration: none; padding: 9px; border-radius: 8px; font-weight: 600; font-size: 0.85rem; }
@@ -33,6 +35,7 @@
     .hidden { display: none !important; }
     .toast { position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%); background: #161616; color: #fff; padding: 10px 18px; border-radius: 8px; font-size: 0.9rem; z-index: 1000; max-width: 90%; text-align: center; }
     .list-item { border-bottom: 1px solid var(--border); padding: 8px 0; font-size: 0.85rem; }
+    .gps-hint { font-size: 0.75rem; color: #525252; margin-top: 3px; }
   </style>
 </head>
 <body>
@@ -93,6 +96,15 @@
     </div>
 
     <div class="form-group">
+      <label>LOKASI GPS (Otomatis dari HP)</label>
+      <div class="input-row">
+        <input type="text" id="kLokasi" placeholder="-8.630145,115.17184">
+        <button type="button" class="btn-gps" onclick="ambilLokasiGps(true)">Perbarui GPS</button>
+      </div>
+      <div id="gpsStatus" class="gps-hint">Mendeteksi lokasi GPS HP...</div>
+    </div>
+
+    <div class="form-group">
       <label>PETUGAS</label>
       <input type="text" id="kPetugas" placeholder="Nama petugas lapangan">
     </div>
@@ -148,6 +160,7 @@
       document.getElementById('lblPetugas').textContent = currentPetugas;
       document.getElementById('kPetugas').value = currentPetugas;
     }
+    ambilLokasiGps(false);
     loadReferensiKunjungan();
     loadRekapKunjungan();
   };
@@ -157,6 +170,33 @@
     t.textContent = msg;
     t.classList.remove('hidden');
     setTimeout(() => t.classList.add('hidden'), 3500);
+  }
+
+  function ambilLokasiGps(tampilkanNotif) {
+    const statusEl = document.getElementById('gpsStatus');
+    const inputEl = document.getElementById('kLokasi');
+
+    if (!navigator.geolocation) {
+      statusEl.textContent = 'Browser tidak mendukung GPS.';
+      return;
+    }
+
+    statusEl.textContent = 'Mengambil koordinat GPS akurat...';
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        const lat = pos.coords.latitude.toFixed(6);
+        const lon = pos.coords.longitude.toFixed(6);
+        const koordinat = `${lat},${lon}`;
+        inputEl.value = koordinat;
+        statusEl.textContent = `Koordinat terkunci (akurasi ±${Math.round(pos.coords.accuracy)} m)`;
+        if (tampilkanNotif) showToast('Lokasi diperbarui: ' + koordinat);
+      },
+      (err) => {
+        statusEl.textContent = 'Gagal ambil GPS otomatis (' + err.message + '). Pastikan izin lokasi aktif.';
+        if (tampilkanNotif) showToast('Gagal ambil GPS: pastikan izin lokasi aktif.');
+      },
+      { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }
+    );
   }
 
   function gantiAkun() {
@@ -196,6 +236,7 @@
       imei: document.getElementById('kImei').value,
       gsm: document.getElementById('kGsm').value,
       ket: document.getElementById('kKet').value,
+      lokasi: document.getElementById('kLokasi').value,
       petugas: petugasVal
     };
     if (!job.idpel) return showToast('IDPEL wajib diisi!');
@@ -214,6 +255,7 @@
         document.getElementById('kImei').value = '';
         document.getElementById('kGsm').value = '';
         document.getElementById('kKet').value = '';
+        ambilLokasiGps(false);
         loadRekapKunjungan();
       }
     } catch (e) {
@@ -238,7 +280,7 @@
         box.innerHTML += `
           <div class="list-item">
             <b>${item.idpel}</b> | IMEI: ${item.imei || '-'} | <span style="color:#0f62fe">${item.status}</span><br>
-            <small>${item.tgl} • ${item.petugas} • Ket: ${item.ket || '-'}</small>
+            <small>${item.tgl} • ${item.petugas} • Lokasi: ${item.lokasi || '-'} • Ket: ${item.ket || '-'}</small>
           </div>`;
       });
     } catch (e) {}
