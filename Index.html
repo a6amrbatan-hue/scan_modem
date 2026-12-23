@@ -1,0 +1,325 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Mini Inventory Modem - Login & Scan</title>
+  <script src="https://unpkg.com/html5-qrcode" type="text/javascript"></script>
+  <style>
+    :root { --primary: #0f62fe; --bg: #f4f6f9; --card: #ffffff; --text: #161616; --border: #dde1e6; --danger: #da1e28; }
+    * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    body { margin: 0; background: var(--bg); color: var(--text); padding: 12px; }
+    .container { max-width: 500px; margin: 0 auto; }
+    .card { background: var(--card); border-radius: 12px; padding: 16px; margin-bottom: 14px; box-shadow: 0 2px 8px rgba(0,0,0,0.06); }
+    h2, h3 { margin-top: 0; font-size: 1.1rem; color: #002d9c; }
+    .form-group { margin-bottom: 12px; }
+    label { display: block; font-size: 0.85rem; font-weight: 600; margin-bottom: 4px; color: #393939; }
+    .input-row { display: flex; gap: 6px; }
+    input, select { width: 100%; padding: 10px; border: 1px solid var(--border); border-radius: 8px; font-size: 0.95rem; background: #fff; }
+    button { padding: 10px 14px; border: none; border-radius: 8px; font-weight: 600; cursor: pointer; font-size: 0.9rem; }
+    .btn-primary { background: var(--primary); color: #fff; width: 100%; }
+    .btn-scan { background: #393939; color: #fff; white-space: nowrap; }
+    .btn-secondary { background: #e0e0e0; color: #161616; width: 100%; }
+    .btn-danger { background: var(--danger); color: #fff; padding: 6px 10px; font-size: 0.8rem; }
+    .nav-bar { display: flex; gap: 6px; margin-bottom: 12px; }
+    .nav-btn { flex: 1; background: #e0e0e0; color: #161616; text-align: center; text-decoration: none; padding: 9px; border-radius: 8px; font-weight: 600; font-size: 0.85rem; }
+    .nav-btn.active { background: var(--primary); color: #fff; }
+    .hidden { display: none !important; }
+    .header-bar { display: flex; justify-content: space-between; align-items: center; background: #002d9c; color: #fff; padding: 10px 14px; border-radius: 10px; margin-bottom: 12px; }
+    .stats-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin-top: 8px; }
+    .stat-box { background: #f4f6f9; padding: 10px; border-radius: 8px; text-align: center; border: 1px solid var(--border); }
+    .stat-num { font-size: 1.3rem; font-weight: 700; color: var(--primary); }
+    .stat-lbl { font-size: 0.75rem; color: #525252; }
+    #scannerModal { position: fixed; inset: 0; background: rgba(0,0,0,0.85); z-index: 999; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 16px; }
+    #reader { width: 100%; max-width: 400px; background: #000; border-radius: 10px; overflow: hidden; }
+    .toast { position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%); background: #161616; color: #fff; padding: 10px 18px; border-radius: 8px; font-size: 0.9rem; z-index: 1000; max-width: 90%; text-align: center; }
+  </style>
+</head>
+<body>
+<div class="container">
+
+  <!-- LOGIN SECTION -->
+  <div id="loginSection" class="card">
+    <h2>Login Petugas Lapangan</h2>
+    <div class="form-group">
+      <label>Username</label>
+      <input type="text" id="loginUser" placeholder="Masukkan username">
+    </div>
+    <div class="form-group">
+      <label>PIN</label>
+      <input type="password" id="loginPin" placeholder="Masukkan PIN" inputmode="numeric">
+    </div>
+    <button class="btn-primary" onclick="doLogin()">Masuk</button>
+  </div>
+
+  <!-- MAIN ASSET MODEM SECTION -->
+  <div id="appSection" class="hidden">
+    <div class="header-bar">
+      <div>Petugas: <strong id="lblPetugas">-</strong></div>
+      <button class="btn-danger" onclick="doLogout()">Keluar</button>
+    </div>
+
+    <div class="nav-bar">
+      <a href="javascript:void(0)" class="nav-btn active">Asset Modem</a>
+      <a id="linkKunjungan" href="#" class="nav-btn">Halaman Kunjungan &rarr;</a>
+    </div>
+
+    <!-- AMBIL STOK -->
+    <div class="card">
+      <h3>Ambil Modem dari Gudang (STOCK)</h3>
+      <div class="form-group">
+        <label>Scan / Pilih IMEI Modem</label>
+        <div class="input-row">
+          <input type="text" id="aImei" list="listStockImei" placeholder="Scan atau pilih IMEI STOCK">
+          <datalist id="listStockImei"></datalist>
+          <button class="btn-scan" onclick="startScan('aImei')">Scan</button>
+        </div>
+      </div>
+      <button class="btn-primary" onclick="submitAmbilModem()">Tandai Diambil Petugas</button>
+    </div>
+
+    <!-- REGISTRASI MODEM BARU -->
+    <div class="card">
+      <h3>Registrasi Modem Baru</h3>
+      <div class="form-group">
+        <label>IMEI Modem (1x Scan / Anti Duplikat)</label>
+        <div class="input-row">
+          <input type="text" id="bImei" placeholder="Scan barcode IMEI">
+          <button class="btn-scan" onclick="startScan('bImei')">Scan</button>
+        </div>
+      </div>
+      <div class="form-group">
+        <label>Merek Modem</label>
+        <select id="bMerek" onchange="updateTipeDropdown()"><option value="">-- Pilih Merek --</option></select>
+      </div>
+      <div class="form-group">
+        <label>Type Modem</label>
+        <select id="bTipe"><option value="">-- Pilih Type --</option></select>
+      </div>
+      <div class="form-group">
+        <label>Status Awal</label>
+        <select id="bStatus">
+          <option value="DIAMBIL PETUGAS">DIAMBIL PETUGAS</option>
+          <option value="STOCK">STOCK</option>
+          <option value="TERPASANG">TERPASANG</option>
+          <option value="RETUR">RETUR</option>
+        </select>
+      </div>
+      <button class="btn-primary" onclick="submitModemBaru()">Simpan Asset Modem</button>
+    </div>
+
+    <!-- REKAP GUDANG -->
+    <div class="card">
+      <h3>Ringkasan Asset Modem</h3>
+      <div class="stats-grid">
+        <div class="stat-box"><div class="stat-num" id="rStock">0</div><div class="stat-lbl">STOCK</div></div>
+        <div class="stat-box"><div class="stat-num" id="rDiambil">0</div><div class="stat-lbl">DIAMBIL PETUGAS</div></div>
+        <div class="stat-box"><div class="stat-num" id="rTerpasang">0</div><div class="stat-lbl">TERPASANG</div></div>
+        <div class="stat-box"><div class="stat-num" id="rRetur">0</div><div class="stat-lbl">RETUR</div></div>
+      </div>
+      <button class="btn-secondary" style="margin-top:12px;" onclick="loadRekapModem()">Segarkan Data</button>
+    </div>
+  </div>
+
+</div>
+
+<!-- MODAL SCANNER KAMERA NORMAL (1X) -->
+<div id="scannerModal" class="hidden">
+  <div style="color:#fff; margin-bottom:8px; font-weight:600;">Arahkan Barcode ke Kotak</div>
+  <div id="reader"></div>
+  <div id="camStatus" style="color:#ccc; font-size:0.8rem; margin-top:8px;">Menyiapkan kamera utama (1x)...</div>
+  <button class="btn-danger" style="margin-top:12px; padding:10px 20px;" onclick="stopScan()">Tutup Kamera</button>
+</div>
+
+<div id="toast" class="toast hidden"></div>
+
+<script>
+  let currentPetugas = localStorage.getItem('petugas_login') || '';
+  let merkTypeMap = {};
+  let html5QrCode = null;
+  let activeInputId = null;
+
+  window.onload = function() {
+    google.script.run.withSuccessHandler(url => {
+      document.getElementById('linkKunjungan').href = url + '?page=kunjungan';
+    }).getScriptUrl();
+
+    if (currentPetugas) {
+      tampilkanDashboard();
+    }
+  };
+
+  function showToast(msg) {
+    const t = document.getElementById('toast');
+    t.textContent = msg;
+    t.classList.remove('hidden');
+    setTimeout(() => t.classList.add('hidden'), 3500);
+  }
+
+  function doLogin() {
+    const u = document.getElementById('loginUser').value;
+    const p = document.getElementById('loginPin').value;
+    showToast('Memeriksa akun...');
+    google.script.run.withSuccessHandler(res => {
+      if (res.ok) {
+        currentPetugas = res.petugas;
+        localStorage.setItem('petugas_login', currentPetugas);
+        showToast(res.message);
+        tampilkanDashboard();
+      } else {
+        showToast(res.message);
+      }
+    }).loginPetugas(u, p);
+  }
+
+  function tampilkanDashboard() {
+    document.getElementById('lblPetugas').textContent = currentPetugas;
+    document.getElementById('loginSection').classList.add('hidden');
+    document.getElementById('appSection').classList.remove('hidden');
+    loadMerkType();
+    loadStockList();
+    loadRekapModem();
+  }
+
+  function doLogout() {
+    currentPetugas = '';
+    localStorage.removeItem('petugas_login');
+    document.getElementById('appSection').classList.add('hidden');
+    document.getElementById('loginSection').classList.remove('hidden');
+  }
+
+  function loadStockList() {
+    google.script.run.withSuccessHandler(res => {
+      if (!res.ok) return;
+      const dl = document.getElementById('listStockImei');
+      dl.innerHTML = '';
+      res.list.forEach(m => {
+        const opt = document.createElement('option');
+        opt.value = m.imei;
+        opt.label = m.merek + ' ' + m.typeModem;
+        dl.appendChild(opt);
+      });
+    }).getModemStock();
+  }
+
+  function submitAmbilModem() {
+    const imei = document.getElementById('aImei').value;
+    if (!imei) return showToast('Pilih atau scan IMEI dulu.');
+    google.script.run.withSuccessHandler(res => {
+      showToast(res.message);
+      if (res.ok) {
+        document.getElementById('aImei').value = '';
+        loadStockList();
+        loadRekapModem();
+      }
+    }).ambilModem(imei, currentPetugas);
+  }
+
+  function loadMerkType() {
+    google.script.run.withSuccessHandler(res => {
+      if (!res.ok) return;
+      merkTypeMap = res.map;
+      const sel = document.getElementById('bMerek');
+      sel.innerHTML = '<option value="">-- Pilih Merek --</option>';
+      Object.keys(merkTypeMap).forEach(m => {
+        sel.innerHTML += `<option value="${m}">${m}</option>`;
+      });
+    }).getMerkTypeMap();
+  }
+
+  function updateTipeDropdown() {
+    const m = document.getElementById('bMerek').value;
+    const sel = document.getElementById('bTipe');
+    sel.innerHTML = '<option value="">-- Pilih Type --</option>';
+    (merkTypeMap[m] || []).forEach(t => {
+      sel.innerHTML += `<option value="${t}">${t}</option>`;
+    });
+  }
+
+  function submitModemBaru() {
+    const form = {
+      imei: document.getElementById('bImei').value,
+      merek: document.getElementById('bMerek').value,
+      typeModem: document.getElementById('bTipe').value,
+      status: document.getElementById('bStatus').value,
+      petugas: currentPetugas
+    };
+    google.script.run.withSuccessHandler(res => {
+      showToast(res.message);
+      if (res.ok) {
+        document.getElementById('bImei').value = '';
+        loadRekapModem();
+      }
+    }).simpanModem(form);
+  }
+
+  function loadRekapModem() {
+    google.script.run.withSuccessHandler(res => {
+      document.getElementById('rStock').textContent = res.perStatus['STOCK'] || 0;
+      document.getElementById('rDiambil').textContent = res.perStatus['DIAMBIL PETUGAS'] || 0;
+      document.getElementById('rTerpasang').textContent = res.perStatus['TERPASANG'] || 0;
+      document.getElementById('rRetur').textContent = res.perStatus['RETUR'] || 0;
+    }).getRekapModem();
+  }
+
+  // --- KAMERA SCAN NORMAL (MENGHINDARI LENSA WIDE 0.5x) ---
+  async function startScan(targetInputId) {
+    activeInputId = targetInputId;
+    document.getElementById('scannerModal').classList.remove('hidden');
+    document.getElementById('camStatus').textContent = 'Mencari kamera utama (1x)...';
+
+    try {
+      const devices = await Html5Qrcode.getCameras();
+      let selectedCameraId = null;
+
+      if (devices && devices.length > 0) {
+        const backCams = devices.filter(d => /back|rear|belakang|environment/i.test(d.label));
+        const normalCam = backCams.find(d => !/wide|ultra|0.5|0.6|macro|depth/i.test(d.label));
+        selectedCameraId = normalCam ? normalCam.id : (backCams.length > 0 ? backCams[0].id : devices[devices.length - 1].id);
+      }
+
+      html5QrCode = new Html5Qrcode("reader");
+      const config = {
+        fps: 15,
+        qrbox: { width: 260, height: 140 },
+        aspectRatio: 1.333334,
+        videoConstraints: selectedCameraId ? {
+          deviceId: { exact: selectedCameraId },
+          width: { ideal: 1280 },
+          height: { ideal: 720 }
+        } : {
+          facingMode: { exact: "environment" },
+          width: { ideal: 1280 },
+          height: { ideal: 720 }
+        }
+      };
+
+      await html5QrCode.start(
+        selectedCameraId || { facingMode: "environment" },
+        config,
+        (decodedText) => {
+          document.getElementById(activeInputId).value = decodedText.trim();
+          showToast('Terbaca: ' + decodedText.trim());
+          stopScan();
+        },
+        () => {}
+      );
+
+      document.getElementById('camStatus').textContent = 'Kamera 1x aktif. Arahkan ke barcode.';
+    } catch (err) {
+      document.getElementById('camStatus').textContent = 'Error kamera: ' + err;
+    }
+  }
+
+  function stopScan() {
+    if (html5QrCode) {
+      html5QrCode.stop().then(() => {
+        html5QrCode.clear();
+        html5QrCode = null;
+      }).catch(() => {});
+    }
+    document.getElementById('scannerModal').classList.add('hidden');
+  }
+</script>
+</body>
+</html>
